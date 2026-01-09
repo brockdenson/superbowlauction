@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
-import { calculateReservePoints, calculateMainPoints } from '@/lib/utils'
 
 // POST - Reset room (host only)
 export async function POST(
@@ -42,11 +41,6 @@ export async function POST(
       )
     }
 
-    // Calculate points based on current member count
-    const memberCount = room.members.length
-    const reservePoints = calculateReservePoints(memberCount)
-    const mainPoints = calculateMainPoints(reservePoints)
-
     // Reset room in a transaction
     await prisma.$transaction(async (tx) => {
       // Reset all squares
@@ -56,16 +50,15 @@ export async function POST(
           ownerId: null,
           winningBid: null,
           soldAt: null,
-          isReserveSale: false,
+          isCleanupSale: false,
         },
       })
 
-      // Reset all members' points
+      // Reset all members' points to the room's starting points
       await tx.roomMember.updateMany({
         where: { roomId },
         data: {
-          mainPoints,
-          reservePoints,
+          points: room.startingPoints,
           squaresOwned: 0,
         },
       })
@@ -85,7 +78,7 @@ export async function POST(
           auctionStartedAt: null,
           auctionPausedAt: null,
           timerEndsAt: null,
-          currentReserveIndex: 0,
+          currentCleanupIndex: 0,
         },
       })
 

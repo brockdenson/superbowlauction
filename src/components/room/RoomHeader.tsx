@@ -15,8 +15,7 @@ interface RoomHeaderProps {
   }
   connected: boolean
   currentUserMembership: {
-    mainPoints: number
-    reservePoints: number
+    points: number
     squaresOwned: number
   }
 }
@@ -25,7 +24,7 @@ const STATE_LABELS: Record<RoomState, string> = {
   LOBBY: 'Waiting in Lobby',
   AUCTION_SETUP: 'Setting Up Auction',
   AUCTION_ACTIVE: 'Auction in Progress',
-  RESERVE_ACTIVE: 'Reserve Phase',
+  CLEANUP_ACTIVE: 'Cleanup Phase',
   COMPLETE: 'Completed',
 }
 
@@ -33,7 +32,7 @@ const STATE_COLORS: Record<RoomState, string> = {
   LOBBY: 'bg-gray-100 text-gray-800',
   AUCTION_SETUP: 'bg-yellow-100 text-yellow-800',
   AUCTION_ACTIVE: 'bg-green-100 text-green-800',
-  RESERVE_ACTIVE: 'bg-orange-100 text-orange-800',
+  CLEANUP_ACTIVE: 'bg-orange-100 text-orange-800',
   COMPLETE: 'bg-blue-100 text-blue-800',
 }
 
@@ -93,20 +92,9 @@ export function RoomHeader({ room, connected, currentUserMembership }: RoomHeade
             <div className="flex gap-4 text-sm">
               <div className="text-center">
                 <div className="font-bold text-lg text-primary-600">
-                  {currentUserMembership.mainPoints}
+                  {currentUserMembership.points}
                 </div>
-                <div className="text-gray-500 text-xs">Main Pts</div>
-              </div>
-              <div className="text-center">
-                <div className="font-bold text-lg text-gray-600 flex items-center gap-1">
-                  {room.state !== 'RESERVE_ACTIVE' && (
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                    </svg>
-                  )}
-                  {currentUserMembership.reservePoints}
-                </div>
-                <div className="text-gray-500 text-xs">Reserve</div>
+                <div className="text-gray-500 text-xs">Points</div>
               </div>
               <div className="text-center">
                 <div className="font-bold text-lg">

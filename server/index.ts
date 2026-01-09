@@ -117,8 +117,7 @@ io.on('connection', (socket: AuthenticatedSocket) => {
         oduserId: socket.oduserId,
         displayName: member.user.displayName,
         avatarPath: member.user.avatarPath,
-        mainPoints: member.mainPoints,
-        reservePoints: member.reservePoints,
+        points: member.points,
         squaresOwned: member.squaresOwned,
         isHost: false,
       })
@@ -201,7 +200,7 @@ io.on('connection', (socket: AuthenticatedSocket) => {
         return
       }
 
-      if (amount > member.mainPoints) {
+      if (amount > member.points) {
         socket.emit('ERROR', { message: 'Insufficient points' })
         return
       }
@@ -398,8 +397,55 @@ io.on('connection', (socket: AuthenticatedSocket) => {
     })
   })
 
-  // HOST: Start reserve phase
-  socket.on('START_RESERVE', async (data: { roomId: string }) => {
+  // HOST: Skip current square (pass without selling)
+  socket.on('SKIP_SQUARE', async (data: { roomId: string }) => {
+    await handleHostAction(socket, data.roomId, async (room) => {
+      if (room.state !== 'AUCTION_ACTIVE') {
+        throw new Error('Auction is not active')
+      }
+
+      if (!room.currentSquareId) {
+        throw new Error('No square is being auctioned')
+      }
+
+      // Clear any timer
+      clearRoomTimer(room.id)
+
+      // Delete the opening bid (system bid at 0)
+      await prisma.bid.deleteMany({
+        where: { squareId: room.currentSquareId, amount: 0 },
+      })
+
+      // Clear the current auction without selling
+      await prisma.room.update({
+        where: { id: room.id },
+        data: {
+          currentSquareId: null,
+          timerEndsAt: null,
+          auctionPausedAt: null,
+        },
+      })
+
+      await prisma.auditLog.create({
+        data: {
+          roomId: room.id,
+          userId: socket.oduserId,
+          eventType: 'SQUARE_SKIPPED',
+          details: JSON.stringify({ squareId: room.currentSquareId }),
+        },
+      })
+
+      io.to(room.id).emit('SQUARE_SKIPPED', { squareId: room.currentSquareId })
+
+      // Auto-advance to next square if enabled
+      if (room.autoAdvance && room.saleOrderMode !== 'manual') {
+        await openNextSquare(room.id)
+      }
+    })
+  })
+
+  // HOST: Start cleanup phase
+  socket.on('START_CLEANUP', async (data: { roomId: string }) => {
     await handleHostAction(socket, data.roomId, async (room) => {
       if (room.state !== 'AUCTION_ACTIVE') {
         throw new Error('Auction must be active')
@@ -416,34 +462,35 @@ io.on('connection', (socket: AuthenticatedSocket) => {
       await prisma.room.update({
         where: { id: room.id },
         data: {
-          state: 'RESERVE_ACTIVE',
+          state: 'CLEANUP_ACTIVE',
           currentSquareId: null,
           timerEndsAt: null,
-          reserveOrderSeed: generateId(),
+          cleanupOrderSeed: generateId(),
+          currentCleanupIndex: 0,
         },
       })
 
-      io.to(room.id).emit('STATE_CHANGED', { state: 'RESERVE_ACTIVE' })
+      io.to(room.id).emit('STATE_CHANGED', { state: 'CLEANUP_ACTIVE' })
 
       await prisma.auditLog.create({
         data: {
           roomId: room.id,
           userId: socket.oduserId,
-          eventType: 'RESERVE_STARTED',
+          eventType: 'CLEANUP_STARTED',
           details: JSON.stringify({ unsoldCount }),
         },
       })
     })
   })
 
-  // HOST: Assign next reserve square
-  socket.on('ASSIGN_RESERVE', async (data: { roomId: string }) => {
+  // HOST: Assign next cleanup square
+  socket.on('ASSIGN_CLEANUP', async (data: { roomId: string }) => {
     await handleHostAction(socket, data.roomId, async (room) => {
-      if (room.state !== 'RESERVE_ACTIVE') {
-        throw new Error('Not in reserve phase')
+      if (room.state !== 'CLEANUP_ACTIVE') {
+        throw new Error('Not in cleanup phase')
       }
 
-      await assignNextReserveSquare(room.id)
+      await assignNextCleanupSquare(room.id)
     })
   })
 
@@ -622,7 +669,7 @@ async function sellCurrentSquare(roomId: string) {
         },
       },
       data: {
-        mainPoints: { decrement: winningBid.amount },
+        points: { decrement: winningBid.amount },
         squaresOwned: { increment: 1 },
       },
     })
@@ -666,8 +713,7 @@ async function sellCurrentSquare(roomId: string) {
     oduserId: m.userId,
     displayName: m.user.displayName,
     avatarPath: m.user.avatarPath,
-    mainPoints: m.mainPoints,
-    reservePoints: m.reservePoints,
+    points: m.points,
     squaresOwned: m.squaresOwned,
     isHost: m.userId === room.hostId,
   })))
@@ -690,22 +736,31 @@ async function sellCurrentSquare(roomId: string) {
   }
 }
 
-// Helper: Assign next reserve square
-async function assignNextReserveSquare(roomId: string) {
+// Helper: Assign next cleanup square
+// Cleanup phase ordering: most points first, tiebreaker = least squares owned
+async function assignNextCleanupSquare(roomId: string) {
   const room = await prisma.room.findUnique({
     where: { id: roomId },
     include: {
       members: {
         include: { user: true },
-        orderBy: { reservePoints: 'desc' },
       },
     },
   })
 
   if (!room) return
 
-  const eligiblePlayer = room.members.find(
-    (m) => m.reservePoints > 0 && m.squaresOwned < room.maxSquaresPerPerson
+  // Sort members: most points first, then least squares owned as tiebreaker
+  const sortedMembers = [...room.members].sort((a, b) => {
+    if (b.points !== a.points) {
+      return b.points - a.points // Most points first
+    }
+    return a.squaresOwned - b.squaresOwned // Least squares as tiebreaker
+  })
+
+  // Find first eligible player who can still get squares
+  const eligiblePlayer = sortedMembers.find(
+    (m) => m.points > 0 && m.squaresOwned < room.maxSquaresPerPerson
   )
 
   if (!eligiblePlayer) {
@@ -733,6 +788,7 @@ async function assignNextReserveSquare(roomId: string) {
     return
   }
 
+  // Pick random unsold square
   const randomIndex = Math.floor(Math.random() * unsoldSquares.length)
   const square = unsoldSquares[randomIndex]
 
@@ -742,11 +798,12 @@ async function assignNextReserveSquare(roomId: string) {
       data: {
         ownerId: eligiblePlayer.userId,
         winningBid: 1,
-        isReserveSale: true,
+        isCleanupSale: true,
         soldAt: new Date(),
       },
     })
 
+    // Deduct 1 point for cleanup assignment
     await tx.roomMember.update({
       where: {
         roomId_userId: {
@@ -755,7 +812,7 @@ async function assignNextReserveSquare(roomId: string) {
         },
       },
       data: {
-        reservePoints: { decrement: 1 },
+        points: { decrement: 1 },
         squaresOwned: { increment: 1 },
       },
     })
@@ -764,7 +821,7 @@ async function assignNextReserveSquare(roomId: string) {
       data: {
         roomId,
         userId: eligiblePlayer.userId,
-        eventType: 'RESERVE_ASSIGNED',
+        eventType: 'CLEANUP_ASSIGNED',
         details: JSON.stringify({
           squareId: square.id,
           afcTeam: square.afcTeam.abbrev,
@@ -774,7 +831,7 @@ async function assignNextReserveSquare(roomId: string) {
     })
   })
 
-  io.to(roomId).emit('RESERVE_ASSIGNED', {
+  io.to(roomId).emit('CLEANUP_ASSIGNED', {
     squareId: square.id,
     ownerId: eligiblePlayer.userId,
     ownerName: eligiblePlayer.user.displayName,
@@ -797,7 +854,7 @@ async function assignNextReserveSquare(roomId: string) {
     ownerName: s.owner?.displayName || null,
     ownerAvatar: s.owner?.avatarPath || null,
     winningBid: s.winningBid,
-    isReserveSale: s.isReserveSale,
+    isCleanupSale: s.isCleanupSale,
     soldAt: s.soldAt?.toISOString() || null,
   })))
 
@@ -810,8 +867,7 @@ async function assignNextReserveSquare(roomId: string) {
     oduserId: m.userId,
     displayName: m.user.displayName,
     avatarPath: m.user.avatarPath,
-    mainPoints: m.mainPoints,
-    reservePoints: m.reservePoints,
+    points: m.points,
     squaresOwned: m.squaresOwned,
     isHost: m.userId === room.hostId,
   })))

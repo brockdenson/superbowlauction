@@ -69,13 +69,13 @@ export async function GET(
 
     if (format === 'csv') {
       // Generate CSV for ownership
-      const headers = ['AFC Team', 'NFC Team', 'Owner', 'Winning Bid', 'Reserve Sale', 'Sold At']
+      const headers = ['AFC Team', 'NFC Team', 'Owner', 'Winning Bid', 'Cleanup Sale', 'Sold At']
       const rows = room.squares.map((s) => [
         s.afcTeam.name,
         s.nfcTeam.name,
         s.owner?.displayName || '',
         s.winningBid?.toString() || '',
-        s.isReserveSale ? 'Yes' : 'No',
+        s.isCleanupSale ? 'Yes' : 'No',
         s.soldAt?.toISOString() || '',
       ])
 
@@ -104,8 +104,7 @@ export async function GET(
       },
       members: room.members.map((m) => ({
         displayName: m.user.displayName,
-        mainPoints: m.mainPoints,
-        reservePoints: m.reservePoints,
+        points: m.points,
         squaresOwned: m.squaresOwned,
       })),
       squares: room.squares.map((s) => ({
@@ -113,7 +112,7 @@ export async function GET(
         nfcTeam: s.nfcTeam.name,
         owner: s.owner?.displayName || null,
         winningBid: s.winningBid,
-        isReserveSale: s.isReserveSale,
+        isCleanupSale: s.isCleanupSale,
         soldAt: s.soldAt?.toISOString() || null,
       })),
       totalPot: room.buyInAmount * room.members.length,

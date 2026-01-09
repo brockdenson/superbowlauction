@@ -53,17 +53,6 @@ export function shuffleArray<T>(array: T[], seed: string): T[] {
   return shuffled
 }
 
-// Calculate reserve points based on number of players
-export function calculateReservePoints(playerCount: number): number {
-  // R = ceil(49 / number_of_players)
-  return Math.ceil(49 / playerCount)
-}
-
-// Calculate main points based on reserve points
-export function calculateMainPoints(reservePoints: number): number {
-  return 100 - reservePoints
-}
-
 // Format time remaining
 export function formatTimeRemaining(ms: number): string {
   if (ms <= 0) return '0:00'

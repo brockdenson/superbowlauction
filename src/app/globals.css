@@ -48,6 +48,11 @@
     @apply focus-visible:ring-green-500;
   }
 
+  .btn-warning {
+    @apply btn bg-orange-500 text-white hover:bg-orange-600;
+    @apply focus-visible:ring-orange-500;
+  }
+
   .input {
     @apply w-full px-4 py-2 border border-gray-300 rounded-lg;
     @apply focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;

@@ -114,7 +114,7 @@ export function SquaresGrid({
                       {/* Winning bid */}
                       <span className="text-xs text-gray-500 mt-0.5">
                         {square.winningBid}
-                        {square.isReserveSale && 'R'}
+                        {square.isCleanupSale && 'C'}
                       </span>
                     </>
                   ) : isAuctioning ? (

@@ -1,66 +1,48 @@
 import { TeamData, Conference } from './types'
 
-// Default playoff team placeholders for 2025
-// These can be replaced with actual team data when available
-
+// 2026 NFL Playoff Teams
 export const DEFAULT_AFC_TEAMS: Omit<TeamData, 'id'>[] = [
-  { conference: 'AFC', seed: 1, name: 'AFC Team 1', abbrev: 'AFC1', logoPath: '/teams/afc1.svg' },
-  { conference: 'AFC', seed: 2, name: 'AFC Team 2', abbrev: 'AFC2', logoPath: '/teams/afc2.svg' },
-  { conference: 'AFC', seed: 3, name: 'AFC Team 3', abbrev: 'AFC3', logoPath: '/teams/afc3.svg' },
-  { conference: 'AFC', seed: 4, name: 'AFC Team 4', abbrev: 'AFC4', logoPath: '/teams/afc4.svg' },
-  { conference: 'AFC', seed: 5, name: 'AFC Team 5', abbrev: 'AFC5', logoPath: '/teams/afc5.svg' },
-  { conference: 'AFC', seed: 6, name: 'AFC Team 6', abbrev: 'AFC6', logoPath: '/teams/afc6.svg' },
-  { conference: 'AFC', seed: 7, name: 'AFC Team 7', abbrev: 'AFC7', logoPath: '/teams/afc7.svg' },
+  { conference: 'AFC', seed: 1, name: 'Denver Broncos', abbrev: 'DEN', logoPath: '/teams/den.svg' },
+  { conference: 'AFC', seed: 2, name: 'New England Patriots', abbrev: 'NE', logoPath: '/teams/ne.svg' },
+  { conference: 'AFC', seed: 3, name: 'Jacksonville Jaguars', abbrev: 'JAX', logoPath: '/teams/jax.svg' },
+  { conference: 'AFC', seed: 4, name: 'Pittsburgh Steelers', abbrev: 'PIT', logoPath: '/teams/pit.svg' },
+  { conference: 'AFC', seed: 5, name: 'Houston Texans', abbrev: 'HOU', logoPath: '/teams/hou.svg' },
+  { conference: 'AFC', seed: 6, name: 'Buffalo Bills', abbrev: 'BUF', logoPath: '/teams/buf.svg' },
+  { conference: 'AFC', seed: 7, name: 'Los Angeles Chargers', abbrev: 'LAC', logoPath: '/teams/lac.svg' },
 ]
 
 export const DEFAULT_NFC_TEAMS: Omit<TeamData, 'id'>[] = [
-  { conference: 'NFC', seed: 1, name: 'NFC Team 1', abbrev: 'NFC1', logoPath: '/teams/nfc1.svg' },
-  { conference: 'NFC', seed: 2, name: 'NFC Team 2', abbrev: 'NFC2', logoPath: '/teams/nfc2.svg' },
-  { conference: 'NFC', seed: 3, name: 'NFC Team 3', abbrev: 'NFC3', logoPath: '/teams/nfc3.svg' },
-  { conference: 'NFC', seed: 4, name: 'NFC Team 4', abbrev: 'NFC4', logoPath: '/teams/nfc4.svg' },
-  { conference: 'NFC', seed: 5, name: 'NFC Team 5', abbrev: 'NFC5', logoPath: '/teams/nfc5.svg' },
-  { conference: 'NFC', seed: 6, name: 'NFC Team 6', abbrev: 'NFC6', logoPath: '/teams/nfc6.svg' },
-  { conference: 'NFC', seed: 7, name: 'NFC Team 7', abbrev: 'NFC7', logoPath: '/teams/nfc7.svg' },
+  { conference: 'NFC', seed: 1, name: 'Seattle Seahawks', abbrev: 'SEA', logoPath: '/teams/sea.svg' },
+  { conference: 'NFC', seed: 2, name: 'Chicago Bears', abbrev: 'CHI', logoPath: '/teams/chi.svg' },
+  { conference: 'NFC', seed: 3, name: 'Philadelphia Eagles', abbrev: 'PHI', logoPath: '/teams/phi.svg' },
+  { conference: 'NFC', seed: 4, name: 'Carolina Panthers', abbrev: 'CAR', logoPath: '/teams/car.svg' },
+  { conference: 'NFC', seed: 5, name: 'Los Angeles Rams', abbrev: 'LAR', logoPath: '/teams/lar.svg' },
+  { conference: 'NFC', seed: 6, name: 'San Francisco 49ers', abbrev: 'SF', logoPath: '/teams/sf.svg' },
+  { conference: 'NFC', seed: 7, name: 'Green Bay Packers', abbrev: 'GB', logoPath: '/teams/gb.svg' },
 ]
 
-// Real NFL teams for reference (can be used to populate actual teams)
-export const NFL_TEAMS = {
-  AFC: [
-    { name: 'Kansas City Chiefs', abbrev: 'KC' },
-    { name: 'Buffalo Bills', abbrev: 'BUF' },
-    { name: 'Baltimore Ravens', abbrev: 'BAL' },
-    { name: 'Houston Texans', abbrev: 'HOU' },
-    { name: 'Cleveland Browns', abbrev: 'CLE' },
-    { name: 'Miami Dolphins', abbrev: 'MIA' },
-    { name: 'Pittsburgh Steelers', abbrev: 'PIT' },
-    { name: 'Cincinnati Bengals', abbrev: 'CIN' },
-    { name: 'Indianapolis Colts', abbrev: 'IND' },
-    { name: 'Jacksonville Jaguars', abbrev: 'JAX' },
-    { name: 'Tennessee Titans', abbrev: 'TEN' },
-    { name: 'Las Vegas Raiders', abbrev: 'LV' },
-    { name: 'Los Angeles Chargers', abbrev: 'LAC' },
-    { name: 'Denver Broncos', abbrev: 'DEN' },
-    { name: 'New York Jets', abbrev: 'NYJ' },
-    { name: 'New England Patriots', abbrev: 'NE' },
-  ],
-  NFC: [
-    { name: 'San Francisco 49ers', abbrev: 'SF' },
-    { name: 'Dallas Cowboys', abbrev: 'DAL' },
-    { name: 'Detroit Lions', abbrev: 'DET' },
-    { name: 'Philadelphia Eagles', abbrev: 'PHI' },
-    { name: 'Tampa Bay Buccaneers', abbrev: 'TB' },
-    { name: 'Los Angeles Rams', abbrev: 'LAR' },
-    { name: 'Green Bay Packers', abbrev: 'GB' },
-    { name: 'Seattle Seahawks', abbrev: 'SEA' },
-    { name: 'Minnesota Vikings', abbrev: 'MIN' },
-    { name: 'New Orleans Saints', abbrev: 'NO' },
-    { name: 'Atlanta Falcons', abbrev: 'ATL' },
-    { name: 'Arizona Cardinals', abbrev: 'ARI' },
-    { name: 'Chicago Bears', abbrev: 'CHI' },
-    { name: 'Washington Commanders', abbrev: 'WAS' },
-    { name: 'New York Giants', abbrev: 'NYG' },
-    { name: 'Carolina Panthers', abbrev: 'CAR' },
-  ],
+// Team colors for styling
+export const TEAM_COLORS: Record<string, { primary: string; secondary: string }> = {
+  // AFC
+  DEN: { primary: '#FB4F14', secondary: '#002244' },
+  NE: { primary: '#002244', secondary: '#C60C30' },
+  JAX: { primary: '#006778', secondary: '#D7A22A' },
+  PIT: { primary: '#FFB612', secondary: '#101820' },
+  HOU: { primary: '#03202F', secondary: '#A71930' },
+  BUF: { primary: '#00338D', secondary: '#C60C30' },
+  LAC: { primary: '#0080C6', secondary: '#FFC20E' },
+  // NFC
+  SEA: { primary: '#002244', secondary: '#69BE28' },
+  CHI: { primary: '#0B162A', secondary: '#C83803' },
+  PHI: { primary: '#004C54', secondary: '#A5ACAF' },
+  CAR: { primary: '#0085CA', secondary: '#101820' },
+  LAR: { primary: '#003594', secondary: '#FFA300' },
+  SF: { primary: '#AA0000', secondary: '#B3995D' },
+  GB: { primary: '#203731', secondary: '#FFB612' },
+}
+
+export function getTeamColors(abbrev: string): { primary: string; secondary: string } {
+  return TEAM_COLORS[abbrev] || { primary: '#666666', secondary: '#999999' }
 }
 
 export function getTeamColor(conference: Conference): string {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
 import { createRoomSchema } from '@/lib/validation'
-import { generateInviteCode, generateId, calculateReservePoints, calculateMainPoints } from '@/lib/utils'
+import { generateInviteCode, generateId } from '@/lib/utils'
 import { DEFAULT_AFC_TEAMS, DEFAULT_NFC_TEAMS } from '@/lib/teams'
 
 // GET - List user's rooms
@@ -162,17 +162,12 @@ export async function POST(req: NextRequest) {
 
       await tx.square.createMany({ data: squares })
 
-      // Initial points for 1 player
-      const reservePoints = calculateReservePoints(1)
-      const mainPoints = calculateMainPoints(reservePoints)
-
-      // Add host as first member
+      // Add host as first member with starting points
       await tx.roomMember.create({
         data: {
           roomId: newRoom.id,
           userId: user.id,
-          mainPoints,
-          reservePoints,
+          points: 100, // Default starting points
         },
       })
 

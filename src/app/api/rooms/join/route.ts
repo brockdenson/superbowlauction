@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
-import { calculateReservePoints, calculateMainPoints } from '@/lib/utils'
 
 export async function POST(req: NextRequest) {
   try {
@@ -57,27 +56,15 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Calculate points based on current member count + 1
-    const newMemberCount = room._count.members + 1
-    const reservePoints = calculateReservePoints(newMemberCount)
-    const mainPoints = calculateMainPoints(reservePoints)
-
-    // Add user as member and update all members' points
+    // Add user as member with room's starting points
     await prisma.$transaction(async (tx) => {
-      // Add new member
+      // Add new member with room's starting points
       await tx.roomMember.create({
         data: {
           roomId: room.id,
           userId: user.id,
-          mainPoints,
-          reservePoints,
+          points: room.startingPoints,
         },
-      })
-
-      // Update existing members' points
-      await tx.roomMember.updateMany({
-        where: { roomId: room.id, userId: { not: user.id } },
-        data: { mainPoints, reservePoints },
       })
 
       // Create audit log entry

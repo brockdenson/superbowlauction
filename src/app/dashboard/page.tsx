@@ -72,7 +72,7 @@ export default function DashboardPage() {
       LOBBY: 'In Lobby',
       AUCTION_SETUP: 'Setting Up',
       AUCTION_ACTIVE: 'Auction Active',
-      RESERVE_ACTIVE: 'Reserve Phase',
+      CLEANUP_ACTIVE: 'Cleanup Phase',
       COMPLETE: 'Completed',
     }
     return labels[state] || state
@@ -83,7 +83,7 @@ export default function DashboardPage() {
       LOBBY: 'bg-gray-100 text-gray-800',
       AUCTION_SETUP: 'bg-yellow-100 text-yellow-800',
       AUCTION_ACTIVE: 'bg-green-100 text-green-800',
-      RESERVE_ACTIVE: 'bg-orange-100 text-orange-800',
+      CLEANUP_ACTIVE: 'bg-orange-100 text-orange-800',
       COMPLETE: 'bg-blue-100 text-blue-800',
     }
     return colors[state] || 'bg-gray-100 text-gray-800'

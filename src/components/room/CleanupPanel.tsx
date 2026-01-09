@@ -2,37 +2,38 @@
 
 import type { RoomState, SquareData } from '@/lib/types'
 
-interface ReservePanelProps {
+interface CleanupPanelProps {
   room: {
     state: RoomState
     squares: SquareData[]
     members: {
       oduserId: string
       displayName: string
-      reservePoints: number
+      points: number
       squaresOwned: number
     }[]
     maxSquaresPerPerson: number
   }
   isHost: boolean
-  onAssignReserve: () => void
+  onAssignCleanup: () => void
 }
 
-export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProps) {
+export function CleanupPanel({ room, isHost, onAssignCleanup }: CleanupPanelProps) {
   const unsoldSquares = room.squares.filter((s) => !s.ownerId)
 
-  // Get eligible players (have reserve points and under cap)
+  // Get eligible players (have points and under cap)
+  // Order: most points first, tiebreaker = least squares owned
   const eligiblePlayers = room.members
     .filter(
       (m) =>
-        m.reservePoints > 0 && m.squaresOwned < room.maxSquaresPerPerson
+        m.points > 0 && m.squaresOwned < room.maxSquaresPerPerson
     )
     .sort((a, b) => {
-      // Sort by reserve points remaining (initially equal, so this serves as tiebreaker)
-      if (b.reservePoints !== a.reservePoints) {
-        return b.reservePoints - a.reservePoints
+      // Sort by points remaining (most first)
+      if (b.points !== a.points) {
+        return b.points - a.points
       }
-      // Then by squares owned (fewer first)
+      // Then by squares owned (fewer first) as tiebreaker
       return a.squaresOwned - b.squaresOwned
     })
 
@@ -57,7 +58,7 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
         <svg className="w-6 h-6 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <h2 className="text-lg font-semibold text-orange-800">Reserve Phase</h2>
+        <h2 className="text-lg font-semibold text-orange-800">Cleanup Phase</h2>
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
@@ -71,7 +72,12 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
           <div className="mt-4 p-4 bg-white rounded-lg">
             <div className="text-sm text-gray-500 mb-1">Next Assignment</div>
             {nextPlayer ? (
-              <div className="font-medium text-lg">{nextPlayer.displayName}</div>
+              <div>
+                <div className="font-medium text-lg">{nextPlayer.displayName}</div>
+                <div className="text-sm text-gray-500">
+                  {nextPlayer.points} pts / {nextPlayer.squaresOwned} squares
+                </div>
+              </div>
             ) : (
               <div className="text-gray-400">No eligible players</div>
             )}
@@ -80,7 +86,9 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
 
         {/* Eligible players */}
         <div>
-          <h3 className="font-medium text-gray-700 mb-2">Eligible Players</h3>
+          <h3 className="font-medium text-gray-700 mb-2">
+            Order: Most Points (ties: fewest squares)
+          </h3>
           <ul className="space-y-2 max-h-40 overflow-y-auto">
             {eligiblePlayers.map((player, index) => (
               <li
@@ -94,7 +102,7 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
                   {player.displayName}
                 </span>
                 <span className="text-sm text-gray-500">
-                  {player.reservePoints}R / {player.squaresOwned} sq
+                  {player.points} pts / {player.squaresOwned} sq
                 </span>
               </li>
             ))}
@@ -102,7 +110,7 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
 
           {eligiblePlayers.length === 0 && (
             <p className="text-gray-500 text-sm">
-              No players have reserve points remaining or are under the square cap.
+              No players have points remaining or are under the square cap.
             </p>
           )}
         </div>
@@ -112,13 +120,13 @@ export function ReservePanel({ room, isHost, onAssignReserve }: ReservePanelProp
       {isHost && nextPlayer && (
         <div className="mt-6 pt-4 border-t border-orange-200">
           <button
-            onClick={onAssignReserve}
+            onClick={onAssignCleanup}
             className="btn-primary w-full md:w-auto"
           >
             Assign Next Square to {nextPlayer.displayName}
           </button>
           <p className="text-sm text-gray-500 mt-2">
-            This will assign a random unsold square for 1 reserve point.
+            This will assign a random unsold square for 1 point.
           </p>
         </div>
       )}

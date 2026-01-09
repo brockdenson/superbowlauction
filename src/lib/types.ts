@@ -3,7 +3,7 @@ export type RoomState =
   | 'LOBBY'
   | 'AUCTION_SETUP'
   | 'AUCTION_ACTIVE'
-  | 'RESERVE_ACTIVE'
+  | 'CLEANUP_ACTIVE'
   | 'COMPLETE'
 
 // Sale order modes
@@ -19,8 +19,8 @@ export type AuditEventType =
   | 'SQUARE_OPENED'
   | 'BID_PLACED'
   | 'SQUARE_SOLD'
-  | 'RESERVE_STARTED'
-  | 'RESERVE_ASSIGNED'
+  | 'CLEANUP_STARTED'
+  | 'CLEANUP_ASSIGNED'
   | 'ROOM_RESET'
   | 'STATE_CHANGED'
   | 'TIMER_PAUSED'
@@ -45,7 +45,7 @@ export interface SquareData {
   ownerName: string | null
   ownerAvatar: string | null
   winningBid: number | null
-  isReserveSale: boolean
+  isCleanupSale: boolean
   soldAt: string | null
 }
 
@@ -55,8 +55,7 @@ export interface RoomMemberData {
   oduserId: string
   displayName: string
   avatarPath: string | null
-  mainPoints: number
-  reservePoints: number
+  points: number
   squaresOwned: number
   isHost: boolean
 }
@@ -114,8 +113,8 @@ export interface WSEvents {
   CLOSE_BIDDING: { roomId: string }
   PAUSE_TIMER: { roomId: string }
   RESUME_TIMER: { roomId: string }
-  START_RESERVE: { roomId: string }
-  ASSIGN_RESERVE: { roomId: string }
+  START_CLEANUP: { roomId: string }
+  ASSIGN_CLEANUP: { roomId: string }
   RESET_ROOM: { roomId: string }
 
   // Server -> Client
@@ -128,8 +127,8 @@ export interface WSEvents {
   BID_PLACED: BidData & { squareId: string }
   SQUARE_SOLD: { squareId: string; ownerId: string; ownerName: string; amount: number }
   TIMER_UPDATE: { timerEndsAt: string | null; isPaused: boolean }
-  RESERVE_STARTED: { reserveOrder: string[] }
-  RESERVE_ASSIGNED: { squareId: string; ownerId: string; ownerName: string }
+  CLEANUP_STARTED: { cleanupOrder: string[] }
+  CLEANUP_ASSIGNED: { squareId: string; ownerId: string; ownerName: string }
   ROOM_COMPLETE: { winnerId: string | null; winnerName: string | null }
   ERROR: { message: string }
 }

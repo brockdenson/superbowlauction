@@ -9,7 +9,7 @@ import { SquaresGrid } from '@/components/room/SquaresGrid'
 import { PlayerList } from '@/components/room/PlayerList'
 import { AuctionPanel } from '@/components/room/AuctionPanel'
 import { HostControls } from '@/components/room/HostControls'
-import { ReservePanel } from '@/components/room/ReservePanel'
+import { CleanupPanel } from '@/components/room/CleanupPanel'
 import { RoomHeader } from '@/components/room/RoomHeader'
 import type { TeamData, SquareData, RoomState, SaleOrderMode } from '@/lib/types'
 
@@ -17,8 +17,7 @@ interface RoomMember {
   oduserId: string
   displayName: string
   avatarPath: string | null
-  mainPoints: number
-  reservePoints: number
+  points: number
   squaresOwned: number
   isHost: boolean
 }
@@ -44,8 +43,7 @@ interface RoomDataFull {
   squares: SquareData[]
   currentUserId: string
   currentUserMembership: {
-    mainPoints: number
-    reservePoints: number
+    points: number
     squaresOwned: number
   }
 }
@@ -230,18 +228,21 @@ export default function RoomPage() {
     }
 
     const handlePointsUpdate = (data: unknown) => {
-      const { mainPoints, reservePoints, squaresOwned } = data as {
-        mainPoints: number
-        reservePoints: number
+      const { points, squaresOwned } = data as {
+        points: number
         squaresOwned: number
       }
       setRoom((prev) => {
         if (!prev) return prev
         return {
           ...prev,
-          currentUserMembership: { mainPoints, reservePoints, squaresOwned },
+          currentUserMembership: { points, squaresOwned },
         }
       })
+    }
+
+    const handleSquareSkipped = () => {
+      setAuction(null)
     }
 
     on('MEMBER_JOINED', handleMemberJoined)
@@ -254,6 +255,7 @@ export default function RoomPage() {
     on('SQUARE_SOLD', handleSquareSold)
     on('TIMER_UPDATE', handleTimerUpdate)
     on('POINTS_UPDATE', handlePointsUpdate)
+    on('SQUARE_SKIPPED', handleSquareSkipped)
 
     return () => {
       leaveRoom(roomId)
@@ -267,6 +269,7 @@ export default function RoomPage() {
       off('SQUARE_SOLD', handleSquareSold)
       off('TIMER_UPDATE', handleTimerUpdate)
       off('POINTS_UPDATE', handlePointsUpdate)
+      off('SQUARE_SKIPPED', handleSquareSkipped)
     }
   }, [connected, room?.id, roomId, joinRoom, leaveRoom, on, off])
 
@@ -303,13 +306,44 @@ export default function RoomPage() {
     emit('RESUME_TIMER', { roomId })
   }, [emit, roomId])
 
-  const startReserve = useCallback(() => {
-    emit('START_RESERVE', { roomId })
+  const startCleanup = useCallback(() => {
+    emit('START_CLEANUP', { roomId })
   }, [emit, roomId])
 
-  const assignReserve = useCallback(() => {
-    emit('ASSIGN_RESERVE', { roomId })
+  const assignCleanup = useCallback(() => {
+    emit('ASSIGN_CLEANUP', { roomId })
   }, [emit, roomId])
+
+  const skipSquare = useCallback(() => {
+    emit('SKIP_SQUARE', { roomId })
+  }, [emit, roomId])
+
+  const deleteRoom = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/rooms/${roomId}`, { method: 'DELETE' })
+      if (res.ok) {
+        router.push('/dashboard')
+      }
+    } catch (error) {
+      console.error('Error deleting room:', error)
+    }
+  }, [roomId, router])
+
+  const alterPoints = useCallback(async (targetUserId: string, newPoints: number) => {
+    try {
+      const res = await fetch(`/api/rooms/${roomId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'alterPoints', targetUserId, newPoints }),
+      })
+      if (res.ok) {
+        // Refresh room data to get updated points
+        fetchRoom()
+      }
+    } catch (error) {
+      console.error('Error altering points:', error)
+    }
+  }, [roomId, fetchRoom])
 
   if (authLoading || loading) {
     return (
@@ -362,7 +396,7 @@ export default function RoomPage() {
               <AuctionPanel
                 auction={auction}
                 square={currentSquare}
-                userPoints={room.currentUserMembership.mainPoints}
+                userPoints={room.currentUserMembership.points}
                 userSquares={room.currentUserMembership.squaresOwned}
                 maxSquares={room.maxSquaresPerPerson}
                 timerResetSeconds={room.timerResetSeconds}
@@ -371,11 +405,11 @@ export default function RoomPage() {
               />
             )}
 
-            {room.state === 'RESERVE_ACTIVE' && (
-              <ReservePanel
+            {room.state === 'CLEANUP_ACTIVE' && (
+              <CleanupPanel
                 room={room}
                 isHost={isHost}
-                onAssignReserve={assignReserve}
+                onAssignCleanup={assignCleanup}
               />
             )}
 
@@ -389,7 +423,10 @@ export default function RoomPage() {
                 onCloseBidding={closeBidding}
                 onPauseTimer={pauseTimer}
                 onResumeTimer={resumeTimer}
-                onStartReserve={startReserve}
+                onStartCleanup={startCleanup}
+                onSkipSquare={skipSquare}
+                onDeleteRoom={deleteRoom}
+                onAlterPoints={alterPoints}
               />
             )}
 

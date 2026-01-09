@@ -38,11 +38,12 @@ model Room {
   hostId              String
   host                User      @relation("RoomHost", fields: [hostId], references: [id])
 
-  // State machine: CREATED, LOBBY, AUCTION_SETUP, AUCTION_ACTIVE, RESERVE_ACTIVE, COMPLETE
+  // State machine: LOBBY, AUCTION_ACTIVE, CLEANUP_ACTIVE, COMPLETE
   state               String    @default("LOBBY")
 
   // Room settings
   buyInAmount         Int       @default(10)    // Cash metadata
+  startingPoints      Int       @default(100)   // Points each player starts with
   maxSquaresPerPerson Int       @default(12)
   auctionTimerSeconds Int       @default(30)
   timerResetSeconds   Int       @default(30)
@@ -59,9 +60,9 @@ model Room {
   auctionPausedAt     DateTime?
   timerEndsAt         DateTime?
 
-  // Reserve phase tracking
-  reserveOrderSeed    String?
-  currentReserveIndex Int       @default(0)
+  // Cleanup phase tracking
+  cleanupOrderSeed    String?
+  currentCleanupIndex Int       @default(0)
 
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -87,8 +88,7 @@ model RoomMember {
   userId          String
   user            User     @relation(fields: [userId], references: [id])
 
-  mainPoints      Int      @default(95)  // Points for bidding
-  reservePoints   Int      @default(5)   // Locked reserve points
+  points          Int      @default(100) // Points for bidding
   squaresOwned    Int      @default(0)   // Count of owned squares
 
   joinedAt        DateTime @default(now())
@@ -136,7 +136,7 @@ model Square {
   // Auction result
   winningBid    Int?
   soldAt        DateTime?
-  isReserveSale Boolean   @default(false) // True if assigned in reserve phase
+  isCleanupSale Boolean   @default(false) // True if assigned in cleanup phase
 
   // Currently being auctioned
   currentAuction Room?    @relation("CurrentAuction")
@@ -191,7 +191,7 @@ model AuditLog {
   user      User?    @relation(fields: [userId], references: [id])
 
   // Event types: PLAYER_JOINED, SQUARE_OPENED, BID_PLACED, SQUARE_SOLD,
-  // RESERVE_STARTED, RESERVE_ASSIGNED, ROOM_RESET, STATE_CHANGED
+  // CLEANUP_STARTED, CLEANUP_ASSIGNED, ROOM_RESET, STATE_CHANGED, ROOM_DELETED
   eventType String
   details   String   // JSON string with event details
 
