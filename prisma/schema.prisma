@@ -1,0 +1,202 @@
+// Prisma schema for Super Bowl Squares Auction
+// SQLite for local dev, designed to switch to Postgres
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User accounts
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  displayName   String
+  avatarPath    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  hostedRooms   Room[]       @relation("RoomHost")
+  roomMembers   RoomMember[]
+  bids          Bid[]
+  ownedSquares  Square[]     @relation("SquareOwner")
+  auditLogs     AuditLog[]
+
+  @@index([email])
+}
+
+// Game rooms
+model Room {
+  id                  String    @id @default(uuid())
+  name                String
+  inviteCode          String    @unique
+  hostId              String
+  host                User      @relation("RoomHost", fields: [hostId], references: [id])
+
+  // State machine: CREATED, LOBBY, AUCTION_SETUP, AUCTION_ACTIVE, RESERVE_ACTIVE, COMPLETE
+  state               String    @default("LOBBY")
+
+  // Room settings
+  buyInAmount         Int       @default(10)    // Cash metadata
+  maxSquaresPerPerson Int       @default(12)
+  auctionTimerSeconds Int       @default(30)
+  timerResetSeconds   Int       @default(30)
+  autoAdvance         Boolean   @default(true)
+
+  // Sale order: "seed", "random", "manual"
+  saleOrderMode       String    @default("seed")
+  saleOrderSeed       String?   // For deterministic random
+
+  // Current auction state
+  currentSquareId     String?   @unique
+  currentSquare       Square?   @relation("CurrentAuction", fields: [currentSquareId], references: [id])
+  auctionStartedAt    DateTime?
+  auctionPausedAt     DateTime?
+  timerEndsAt         DateTime?
+
+  // Reserve phase tracking
+  reserveOrderSeed    String?
+  currentReserveIndex Int       @default(0)
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  members             RoomMember[]
+  afcTeams            Team[]       @relation("AFCTeams")
+  nfcTeams            Team[]       @relation("NFCTeams")
+  squares             Square[]
+  bids                Bid[]
+  auditLogs           AuditLog[]
+  saleOrder           SaleOrder[]
+
+  @@index([inviteCode])
+  @@index([hostId])
+}
+
+// Room membership
+model RoomMember {
+  id              String   @id @default(uuid())
+  roomId          String
+  room            Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+
+  mainPoints      Int      @default(95)  // Points for bidding
+  reservePoints   Int      @default(5)   // Locked reserve points
+  squaresOwned    Int      @default(0)   // Count of owned squares
+
+  joinedAt        DateTime @default(now())
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+}
+
+// Teams for the grid
+model Team {
+  id          String  @id @default(uuid())
+  roomId      String?
+  conference  String  // "AFC" or "NFC"
+  seed        Int     // 1-7
+  name        String
+  abbrev      String
+  logoPath    String?
+
+  // Relations - a team can be in AFC or NFC list for a room
+  afcRoom     Room?   @relation("AFCTeams", fields: [roomId], references: [id], onDelete: Cascade)
+  nfcRoom     Room?   @relation("NFCTeams", fields: [roomId], references: [id], onDelete: Cascade)
+
+  afcSquares  Square[] @relation("AFCTeam")
+  nfcSquares  Square[] @relation("NFCTeam")
+
+  @@index([roomId, conference])
+}
+
+// Grid squares (49 total per room)
+model Square {
+  id            String    @id @default(uuid())
+  roomId        String
+  room          Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  afcTeamId     String
+  afcTeam       Team      @relation("AFCTeam", fields: [afcTeamId], references: [id])
+  nfcTeamId     String
+  nfcTeam       Team      @relation("NFCTeam", fields: [nfcTeamId], references: [id])
+
+  // Ownership
+  ownerId       String?
+  owner         User?     @relation("SquareOwner", fields: [ownerId], references: [id])
+
+  // Auction result
+  winningBid    Int?
+  soldAt        DateTime?
+  isReserveSale Boolean   @default(false) // True if assigned in reserve phase
+
+  // Currently being auctioned
+  currentAuction Room?    @relation("CurrentAuction")
+
+  bids          Bid[]
+  saleOrders    SaleOrder[]
+
+  @@unique([roomId, afcTeamId, nfcTeamId])
+  @@index([roomId])
+  @@index([ownerId])
+}
+
+// Bids on squares
+model Bid {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  squareId  String
+  square    Square   @relation(fields: [squareId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  amount    Int
+  isWinning Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([squareId])
+  @@index([roomId])
+  @@index([userId])
+}
+
+// Sale order for auction
+model SaleOrder {
+  id        String @id @default(uuid())
+  roomId    String
+  room      Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  squareId  String
+  square    Square @relation(fields: [squareId], references: [id], onDelete: Cascade)
+  position  Int    // Order in the auction
+
+  @@unique([roomId, position])
+  @@index([roomId])
+  @@index([squareId])
+}
+
+// Audit log for all room events
+model AuditLog {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+
+  // Event types: PLAYER_JOINED, SQUARE_OPENED, BID_PLACED, SQUARE_SOLD,
+  // RESERVE_STARTED, RESERVE_ASSIGNED, ROOM_RESET, STATE_CHANGED
+  eventType String
+  details   String   // JSON string with event details
+
+  createdAt DateTime @default(now())
+
+  @@index([roomId])
+  @@index([eventType])
+}
